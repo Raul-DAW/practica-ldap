@@ -2,27 +2,62 @@
 ### Alumnno=>Raúl Gorlat Castro🍓
 ### Curso=>2ºDAW A
 
-1ºPaso: Crear un repositorio nuevo en github=> Como en prácticas anteriores, es imprescindible crear un repositorio nuevo. Dicho repositorio tendrá el nombre práctica-ldap. También, esta vez crearé directamente un readme.md de forma predeterminada.
+**1ºPaso: Crear un repositorio nuevo en github=>** Como en prácticas anteriores, es imprescindible crear un repositorio nuevo. Dicho repositorio tendrá el nombre práctica-ldap. También, esta vez crearé directamente un readme.md de forma predeterminada.
 
 ![Creación del repositorio de GitHub](Capturas/1ºfoto.png)
 
-2ºPrimeros pasos de la práctica(Crear el archivo VagrantFile y subir a GitHub)=> Tras crear el repositorio y clonarlo de forma local, se crea el archivo VagrantFile dentro de la carpeta generada. El contenido del VagrantFile será el siguiente:
+**2ºPrimeros pasos de la práctica(Crear el archivo VagrantFile y subir a GitHub)=>** Tras crear el repositorio y clonarlo de forma local, se crea el archivo VagrantFile dentro de la carpeta generada. El contenido del VagrantFile será el siguiente:
 
 ![Creación del repositorio de GitHub](Capturas/2ºfoto.png)
 
 Explicación y aclaración=> En este caso la práctica deja elegir realizar la provisión de cada máquina usando o bash o ansible. En mi caso,  he preferido usar ansible y por ello, el archivo VagrantFile tiene elementos de Ansible.
-Vagrant.configure(“2”)=>Establece la estructura de configuración de Vagrant
-cfg.vm.box=> Establece la imagen base de Debian que utilizarán la máquina virtual”debian/bookworm 64”.
-cfg.ssh.insert_key=false: Evita que va gran sustituya la clave SSH predeterminada facilitando las conexiones de ansible en el entorno de desarrollo
-vm.define=> permite definir cada una de las máquinas virtuales
-vm.hostname=> establece el nombre de host de cada máquina
-vm.network: private_network=>Configura una red privada con una dirección IP estática.
-vm.provision :ansible=>Indica que se utilizarán sensible para el aprovisionamiento de la máquina virtual
-ansible.playbook=> especifica el archivo PlayBook que se ejecutará después del arranque de la máquina virtual.
+- Vagrant.configure(“2”)=>Establece la estructura de configuración de Vagrant
+- cfg.vm.box=> Establece la imagen base de Debian que utilizarán la máquina virtual”debian/bookworm 64”.
+- cfg.ssh.insert_key=false: Evita que va gran sustituya la clave SSH predeterminada facilitando las conexiones de ansible en el entorno de desarrollo
+- vm.define=> permite definir cada una de las máquinas virtuales
+- vm.hostname=> establece el nombre de host de cada máquina
+- vm.network: private_network=>Configura una red privada con una dirección IP estática.
+- vm.provision :ansible=>Indica que se utilizarán sensible para el aprovisionamiento de la máquina virtual
+- ansible.playbook=> especifica el archivo PlayBook que se ejecutará después del arranque de la máquina virtual.
 
 Como aprovisionamiento se establecerán los siguientes archivos: dns-playbook.yml”servidor dns”, negocio-playbook.yml”servidor web”, ldap-playbook.yml”servidor LDAP”.
 Tras escribir el contenido de Vagrantfile, se sube a GitHub
 
 ![Creación del repositorio de GitHub](Capturas/3ºfoto.png)
+
+**3º Paso=>Instalación y Configuración Base de OpenLDAP=>**Tras haber creado el VagrantFile, ahora se podrá levantar la máquina ldap con los comandos `vagrant up` y `vagrant ssh ldap`.
+
+Problema encontrado=>Cuando se ejecuto el comando vagrant up para ejecutar la máquina, hubo un problema debido a que uno de los mensajes fue "playbook does not exist on the host: C:/Users/raulg/Desktop/practica-ldap/dns-playbook.yml". 
+
+![Creación del repositorio de GitHub](Capturas/4ºfoto.png)
+
+Esto es debido a que en la creación del VagrantFile, no se han creado los playbooks ya que eso se realizará en pasos posteriores "se deja el aprovisionamiento para más adelante". Por ello, tras investigar, se puede iniciar la máquina con el comando `vagrant up --no-provision` para ejecutar la máquina sin tener en cuenta el aprovisionamiento, es decir, los archivos .yml"los puse directamente en el VagrantFile para no tener que hacerlo más tarde".
+
+![Creación del repositorio de GitHub](Capturas/5ºfoto.png)
+
+Tras usar el comando nombrado, la máquina arranca correctamente y tras eso, ya se puede ejecutar `vagrant ssh ldap`. Tras ejecutar dicho comando, todo funciona correctamente y sale vagrant@ldap"dentro de la máquina".
+Una vez dentro de la máquina, se actualizarán los repositorios usando el comando `sudo apt update` y cuando acabe de actualizar, se instalará OpenLDAP y sus utilidades con el comando `sudo apt install -y slapd ldap-utils`. Cuando se ejecuta ell segundo comando nomnbrado, se solicita una contraseña la cual será ldap como se indica.
+
+![Creación del repositorio de GitHub](Capturas/6ºfoto.png)
+
+Después de instalar OpenLDAP, toca reconfigurar el paquete slapd y para ello se usa el comando `sudo dpkg-reconfigure slapd` y nos servirá reconfigurar OpenLDAP y ajustar el nombredel dominio.
+
+Configuración:
+![Creación del repositorio de GitHub](Capturas/7ºfoto.png)
+![Creación del repositorio de GitHub](Capturas/8ºfoto.png)
+![Creación del repositorio de GitHub](Capturas/9ºfoto.png)
+![Creación del repositorio de GitHub](Capturas/10ºfoto.png)
+![Creación del repositorio de GitHub](Capturas/11ºfoto.png)
+![Creación del repositorio de GitHub](Capturas/12ºfoto.png)
+
+-Tras reconfigura el paquete slapd, toca verificar la estructura base creada ejecutando una búsqueda simple en el árbol LDAP (DIT). El comando que se debe de ejecutar es `sudo ldapsearch -Q -LLL -Y EXTERNAL -H ldapi:/// -b "dc=raul,dc=test"`. Con este comando se comprueba que la estructura base del árbol del directorio LDAP (DIT) se ha creado correctamente para el dominio.
+
+Resultado:
+![Creación del repositorio de GitHub](Capturas/13ºfoto.png)
+
+-Este resultado confirma que la estructura base del directorio LDAP (DIT) se ha creado correctamente. Tras este paso, subo el commit de la documentación"esta vez lo estoy haciendo en el archivo Documentacion.md" y de todo lo realizado hasta ahora.
+ 
+
+
 
 
