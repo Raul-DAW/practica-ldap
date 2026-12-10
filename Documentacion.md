@@ -29,11 +29,11 @@ Tras escribir el contenido de Vagrantfile, se sube a GitHub
 
 Problema encontrado=>Cuando se ejecuto el comando vagrant up para ejecutar la máquina, hubo un problema debido a que uno de los mensajes fue "playbook does not exist on the host: C:/Users/raulg/Desktop/practica-ldap/dns-playbook.yml". 
 
-![Primer error](Capturas/4ºfoto.png)
+![Primer error con vagrant up](Capturas/4ºfoto.png)
 
 Esto es debido a que en la creación del VagrantFile, no se han creado los playbooks ya que eso se realizará en pasos posteriores "se deja el aprovisionamiento para más adelante". Por ello, tras investigar, se puede iniciar la máquina con el comando `vagrant up --no-provision` para ejecutar la máquina sin tener en cuenta el aprovisionamiento, es decir, los archivos .yml"los puse directamente en el VagrantFile para no tener que hacerlo más tarde".
 
-![Nuevo comando](Capturas/5ºfoto.png)
+![Nuevo comando de vagrant para ignorar el aprovisionamiento](Capturas/5ºfoto.png)
 
 Tras usar el comando nombrado, la máquina arranca correctamente y tras eso, ya se puede ejecutar `vagrant ssh ldap`. Tras ejecutar dicho comando, todo funciona correctamente y sale vagrant@ldap"dentro de la máquina".
 Una vez dentro de la máquina, se actualizarán los repositorios usando el comando `sudo apt update` y cuando acabe de actualizar, se instalará OpenLDAP y sus utilidades con el comando `sudo apt install -y slapd ldap-utils`. Cuando se ejecuta ell segundo comando nomnbrado, se solicita una contraseña la cual será ldap como se indica.
@@ -63,6 +63,24 @@ Resultado:
 
 Aunque no se vea en la captura, después se incluyo la carpeta vagrant en un gitignore y se subio a github.
 
+**4º Paso=>Estructuración del Árbol de Directorio (DIT)=>**Se creará la estructura lógica organizativa usando archivos LDIF(LDAP Data Interchange Format). Para ello, primero se debe de crear el directorio files/ldif/ en la raiz del proyecto para almacenar los archivos de configuración. A su vez, dentro de files se crea la carpeta ldif y tras eso, se crea el archivo "files/ldif/unidades_organizativas.ldif" para definir las unidades organizativas.
 
+![Contenido del archivo unidades_organizativas.ldif](Capturas/15ºfoto.png)
+
+Después se deben de importar las unidades organizativas al servidor LDAP usando el archivo unidades_organizativas.ldif y para ello, se debe de accder a la máquina LDAP `vagrant ssh ldap` y después añadir las unidades organizativas usando el comando `ldapadd -x -D "cn=admin,dc=raul,dc=test" -W -f /vagrant/files/ldif/unidades_organizativas.ldif`
+
+Resultado de ejecución:
+![Ejecución del comando ldapadd -x -D "cn=admin,dc=raul,dc=test" -W -f /vagrant/files/ldif/unidades_organizativas.ldif](Capturas/16ºfoto.png)
+
+Este resultado confirma que las dos unidades organizativas se han añadido correctamente al directorio LDAP. Después de esta comprobación, se creará el grupo webusers"grupo de usuarios de la aplicacion web", para hacer esto se creará el archivo files/ldif/grupos.ldif y el contenido de este es el siguiente:
+
+![Contenido del archivo grupos.ldif](Capturas/17ºfoto.png)
+
+Después se importará el grupo al directorio LDAP y para ello se ejecutará el comando `ldapadd -x -D "cn=admin,dc=raul,dc=test" -W -f /vagrant/files/ldif/grupos.ldif` en la máquina virtual LDAP.
+
+Resultado de ejecución:
+![Importar el grupo al directorio LDAP](Capturas/18ºfoto.png)
+
+Este resultado muestra que el grupo webusers se ha importado correctamente al directorio LDAP.
 
 
