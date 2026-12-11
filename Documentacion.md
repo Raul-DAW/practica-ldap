@@ -81,6 +81,35 @@ Después se importará el grupo al directorio LDAP y para ello se ejecutará el 
 Resultado de ejecución:
 ![Importar el grupo al directorio LDAP](Capturas/18ºfoto.png)
 
-Este resultado muestra que el grupo webusers se ha importado correctamente al directorio LDAP.
+Este resultado muestra que el grupo webusers se ha importado correctamente al directorio LDAP. Tras esto, se sube todo el contenido a GitHub al haber acabado este apartado
+
+![Importar el grupo al directorio LDAP](Capturas/19ºfoto.png)
+
+**5º Paso=>Alta de Usuarios y Preparación para Autenticación=>**Para empezar este apartado, será necesario rea el archivo files/ldif/usuarios.ldif para registrar un usuario de prueba (jdoe) habilitado para autenticación centralizada. Para ello, creo el archivo usuarios.ldif dentro de la carpeta files/ldif/. El contenido que tendrá este archivo es el siguiente:
+
+![Contenido del archivo usuarios.ldif](Capturas/20ºfoto.png)
+
+Tras crear dicho archivo, crearemos una contraseña cifrada con el coomando `sudo slappasswd` (usa la palabra secret) e introduce el valor generado en el campo userPassword del archivo LDIF. Para ello, necesitaremos entrar en la máquina de LDAP y ejecutar dicho comando. Tras ejecutarlo, se pedirá que se introduzca una contraseña la cual será "secret".
+
+![Generación del hash de la contraseña](Capturas/21ºfoto.png)
+
+Tras haber generado el hash de la contraseña, será necesario editar el archivo de los usuarios ya que inicialmente en el campo userPassword se le colocó de forma predeterminada un ejemplo '{SSHA}0Bs40bJFDVuSa2gp7klo9g0VtjV86yuA', pero será necesario susituir este valor por el que ha generado el comando anterior, es decir, {SSHA}7F4zI7vy8iMt8cIJSgfnspaM1VO5pUYb.
+
+Tras cambiar el campo, ahora podremos cargar el usuario en el servidor LDAP y para ello usaremos el comando `ldapadd -x -D "cn=admin,dc=raul,dc=test" -W -f /vagrant/files/ldif/usuarios.ldif` y cuando pida una contraseña, pondremos ldap.
+
+Resultado de ejecución:
+
+![Cargar un usuario en el servidor LDAP](Capturas/22ºfoto.png)
+
+Tras haber autentificado al usuario, podemos comprobar que el proceso de autenticación  funciona correctamente con las credenciales del usuario jdoe ejecutando el comando `ldapwhoami -x -D "uid=jdoe,ou=Usuarios,dc=raul,dc=test" -W` y cuando pida la contraseña, se usará la contraseña del usuario y no la del administrador"sin quere primero puse la contraseña del administrador y dio un fallo, después puse la contraseña correcta y funcion satisfactoriamente"
+
+![Comprobación de la autenticación](Capturas/23ºfoto.png)
+
+Aunque tuve un pequeño error, así confimo que el servidor LDAP acepta las credenciales correctas y rechaza las incorrectas. Tras esto, se sube todo el contenido a GitHub nuevamente al haber acabado este apartado.
+
+
+
+
+
 
 
