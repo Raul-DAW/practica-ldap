@@ -107,9 +107,82 @@ Tras haber autentificado al usuario, podemos comprobar que el proceso de autenti
 
 Aunque tuve un pequeño error, así confimo que el servidor LDAP acepta las credenciales correctas y rechaza las incorrectas. Tras esto, se sube todo el contenido a GitHub nuevamente al haber acabado este apartado.
 
+**6º Paso=>Integración de Apache con LDAP=>**En esta parte de la práctica, se protegerá una ruta de Apache y se validarán las credenciales de jdoe directamente contra LDAP. Esta comprobación demuestra autenticación centralizada para el sitio web y no configura el inicio de sesión del sistema operativo.
 
+Para empezar este apartado, primero se creará el archivo ldap-reader.ldif dentro de la carpeta files/ldif/ con una cuenta de servicio que Apache utilizará para buscar usuarios. El contenido de este archivo será el siguiente:
 
+![Contenido del archivo ldap-reader.ldif](Capturas/24ºfoto.png)
 
+Después de crear el archivo, se generará el hash con el comando `sudo slappasswd` y se sustituirá el valor de userPassword "Como se hizo en pasos anteriores con usuarios.ldif". La diferencia es que esta vez, la contraseña será reader-secret. Nuevamente tras ejecutar el comando anterior, se generá una contraseña"el hash" y dicha contraseña se colocará en el campo userPassword en el archivo Idap-raeder.Idif.
+
+Tras sustituir el valor del campo userPassword, se añadirá la cuenta de consulta al directorio desde la máquina virtual ldap y para ello, se usará el comando `ldapadd -x -D "cn=admin,dc=raul,dc=test" -W -f /vagrant/files/ldif/ldap-reader.ldif` y cuando pida la contraseña, se usará la del administrador "ldap".
+
+Resultado de ejecución:
+![Añadir la cuenta de consulta al directorio desde la máquina virtual ldap](Capturas/25ºfoto.png)
+
+Este resultado muestra que la cuenta de servicio ldap-reader se ha añadido correctamente al directorio LDAP y ahora, se comprobará que la cuenta puede buscar al usuario de prueba y para ello se usará el comando `ldapsearch -x -D "cn=ldap-reader,dc=raul,dc=test" -W -b "ou=Usuarios,dc=raul,dc=test" "(&(objectClass=inetOrgPerson)(uid=jdoe))" dn uid` y esta vez, se usará la contraseña de la cuenta de consulta"reader-secret", no la del administrador ya que se quiere comprobar que la cuenta de consulta funciona de manera independiente de la cuenta administradora. 
+
+Resultado de ejecución:
+![Comprobación de que la cuenta puede buscar al usuario de prueba](Capturas/26ºfoto.png)
+
+Después de esto, se comprobará que la cuenta puede leer el grupo usando el comando `ldapsearch -x -D "cn=ldap-reader,dc=raul,dc=test" -W -b "cn=webusers,ou=Grupos,dc=raul,dc=test" "(objectClass=posixGroup)" cn memberUid`. Con esta consulta se obtiene el nombre del grupo y el atributo memberUid, que identifica al usuario jdoe como miembro del grupo webusers y cuando solicite la contraseña, se reutilizará reader-secret ya que se intenta realizar una consulta con la cuenta ldap-reader, no con la cuenta administradora.
+
+Resultado de ejecución:
+![Comprobación de  que la cuenta puede leer el grupo](Capturas/27ºfoto.png)
+
+Esta comprobación permite verificar que la cuenta ldap-reader puede consultar la información del grupo"devuelve correctamene el nombre del grupo y su miembro mediante memberUid."
+
+Como ninguna de las búsquedas me ha generado fallos, no tengo que modificar los ACL y puedo pasar al siguiente paso el cuál es crear un recurso que se protegerá en la máquina negocio y para ello, debo de entrar en la máquina de negocio `vagrant ssh negocio`"Aclaración=>todavía queda pendiente completar el aprovisionamiento con Ansible".
+
+Una vez dentro de la máquina de negocio, se ejecutará el comando `sudo install -d /var/www/html/privado` ya que con este se creará el directorio que se protegerá y después se ejecutará el comando `echo 'Acceso validado mediante LDAP.' | sudo tee /var/www/html/privado/index.html` el cual creará un index.html dentro del directorio privado y dentro de este, estará escrito "Acceso validado mediante LDAP":Este mensaje será el que vea el usuario autorizado al acceder al recurso privado.
+
+Resultado de ejecución:
+![Crear el directorio privado y un archivo index.html](Capturas/28ºfoto.png)
+
+Después, se puede empezar a configurar Apache con autenticación básica LDAP y para se creará primero el archivo /etc/apache2/conf-available/ldap-auth.conf "En este archivo se configurará la autenticación mediante LDAP" y dentro de este se sustituirá el marcador por la contraseña elegida para ldap-reader. 
+
+Error=>Cuando iva a crear el archivo, me di cuenta de que el directorio de configuración de Apache no existía ya que todavía no se ha realizado el aprovisionamiento con Ansible. Por ello, es necesario instalar Apache. Para ello, en la máquina negocio primero ejecuto `sudo apt update` para actualizarr la información de los repositorios y después ejecuto el comando `sudo apt install -y apache2` para instalar el servidor web Apache.
+
+![Configurar Apache debido al error](Capturas/29ºfoto.png)
+
+Tras este inciso, ya se puede continuar creando el archivo el archivo /etc/apache2/conf-available/ldap-auth.conf y para ello se usará el comando `sudo nano /etc/apache2/conf-available/ldap-auth.conf` dentro de la máquina virtual negocio. El contenido del archivo será el siguiente:
+
+![Contenido del archivo ldap-auth.conf](Capturas/30ºfoto.png)
+
+Con esta configuración, se restringe el acceso al recurso /privado utilizando autenticación básica LDAP. Este archivo no se subirá a GitHub ya que solo es para pruebas.
+
+Tras crear el archivo ldap-auth.conf y escribir en el su contenido, se protegerá el archivo de configuración, se habilitará la configuración y se recargará Apache. Primero, se protegerá el archivo con el comando `sudo chmod 600 /etc/apache2/conf-available/ldap-auth.conf` ya que así se establecerán los permisos del archivo para proteger su contenido" contiene la contraseña de la cuenta de consulta". Después, se habilitarán los módulos LDAP de Apache con el comando `sudo a2enmod ldap authnz_ldap` ya que así se habilitan los modulos necesarios para integrar Apache con LDAP.  Después, se ejecutaría el comando `sudo a2enconf ldap-auth` para habilitar la configuración del archivo ldap-auth.conf que se creo para proteger el recurso privado mediante LDAP. Después, se ejecutará `sudo apache2ctl configtest` para comprobar que los archivos de configuración de Apache no contienen errores de sintaxis. Por último, tras realizar todos estos comandos, se ejecutará `sudo systemctl reload apache2` para aplicar la configuración de autenticación LDAP preparada y reiniciar Apache.
+
+Tras recargar Apache, probaremos el acceso usando curl"usaré el comando que viene incluido", introduciendo la contraseña del usuario jdoe y para ello se usará el comando `curl -i -u jdoe http://192.168.57.7/privado/` dentro de la máquina negocio"cuando pida contraseña se usará secret".
+
+Error=>Cuando ejecute el comando `curl -i -u jdoe http://192.168.57.7/privado/` me salió el siguiente error:
+
+![Error curl](Capturas/32ºfoto.png)
+
+Esto es debido a que curl no está instalado y para ello, usaré el comando `sudo apt install -y curl` para instalarlo. Tras instalarlo, pruebo nuevamente el comando `curl -i -u jdoe http://192.168.57.7/privado/` y como resultado de ejecución sale:
+
+![Ejecutar curl -i -u jdoe http://192.168.57.7/privado/](Capturas/33ºfoto.png)
+
+Este resultado confirma que Apache ha validado correctamente las credenciales del usuario mediante LDAP y ha autorizado su acceso al recurso privado.
+
+Ahora, es necesario probar acceder con una contraseña no valida ya que Apache debe rechazar el acceso con un código HTTP 401 cuando se introduce una contraseña incorrecta. Para realizar esta comprobación, se ejecutará nuevamente `curl -i -u jdoe http://192.168.57.7/privado/` pero usando una contraseña no valida.
+
+Resultado de ejecución:
+
+![Ejecutar curl -i -u jdoe http://192.168.57.7/privado/ con contraseña incorrecta](Capturas/34ºfoto.png)
+ 
+En esta ejecución se muestra que Apache ha rechazado correctamente las credenciales incorrectas"especialemente se muestra en la lñinea donde pone 401 Unauthorized".
+
+**7º Paso=>Requisitos finales y evidencias=>**Primero, se debe de mostrar la consulta ldapsearch sobre el árbol completo del directorio ya que inicialmente solo puede mostrar en capturas anteriores únicamente la estructura base, porque todavía no se habían creado las unidades organizativas, ni el grupo ni los usuarios.
+
+Para consultar el arbol completo, se usará el comando `sudo ldapsearch -Q -LLL -Y EXTERNAL -H ldapi:/// -b "dc=raul,dc=test"`
+
+Resultado de ejecución:
+![Ver el arbol completo](Capturas/35ºfoto.png)
+
+El resultado muestra elementos clave como el dominio base"dc=raul",dc="test", el Grupo webusers o el usuario de prueba mostrando así que que las entradas creadas mediante los archivos LDIF se encuentran correctamente organizadas dentro del directorio LDAP
+
+Error=>Un error que tuve al inicio fue que el .md donde está toda la documentación lo llamé Documentacion.md en lugar de DOCUMENTACION_INTEGRACION.md que es como debería haberse llamado desde el principio, por ello, le cambio el nombre y en el siguiente commit se actualizará dicho cambio. Tras corregir este error, subo los cambios GitHub
 
 
 
