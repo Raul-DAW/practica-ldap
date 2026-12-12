@@ -1,0 +1,36 @@
+---
+- name: Configuracion del servidor negocio
+  hosts: negocio
+  become: yes
+  tasks:
+    - name: Instalar Apache
+      apt:
+        name: apache2
+        state: present
+        update_cache: yes
+
+    - name: Habilitar modulo ldap
+      apache2_module:
+        name: ldap
+        state: present
+      notify:
+        - Restart apache2
+
+    - name: Habilitar modulo authnz_ldap
+      apache2_module:
+        name: authnz_ldap
+        state: present
+      notify:
+        - Restart apache2
+
+    - name: Activar Apache
+      service:
+        name: apache2
+        state: started
+        enabled: yes
+
+  handlers:
+    - name: Restart apache2
+      service:
+        name: apache2
+        state: restarted

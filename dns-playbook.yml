@@ -1,0 +1,26 @@
+---
+- name: Configuracion del servidor DNS
+  hosts: dns
+  become: yes
+  tasks:
+    - name: Instalar bind9
+      apt:
+        name: bind9
+        state: present
+        update_cache: yes
+
+    - name: Instalar bind9utils
+      apt:
+        name: bind9utils
+        state: present
+
+    - name: Instalar bind9-doc
+      apt:
+        name: bind9-doc
+        state: present
+
+    - name: Activar el servidor DNS
+      service:
+        name: named
+        state: started
+        enabled: yes

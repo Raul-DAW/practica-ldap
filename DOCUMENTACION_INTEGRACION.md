@@ -280,5 +280,54 @@ Resultado de ejecución:
 ![comprobar que la máquina negocio puede comunicarse con el DNS y obtenr IP de LDAP](Capturas/54ºfoto.png)
 
 Al igual que antes, la consulta devuelve el estado NOERROR y la dirección IP 192.168.57.8, correspondiente al servidor LDAP mostrando así que la máquina negocio puede comunicarse
-correctamente con el servidor DNS. Tras estas comprobaciones, su subirán todos los cambios relacionados con el servidor dns a GitHub
+correctamente con el servidor DNS. Tras estas comprobaciones, su subirán todos los cambios relacionados con el servidor dns a GitHub.
+
+**7.2º SubPaso=>Completar el aprovisionamiento usando Ansible=>**Como especifique al inicio de la práctica, usaré Ansible para aprovisionar las máquinas y en primer lugar deb hacer ligeros cambios en el archivo VagrantFile ya que no tuve en cuenta en la creación de este que Ansible debe instalarse en el nodo de control"máquina donde se ejecutan los playbooks" y también es necesario usar ansible_local para ejecutar Ansible dentro de la máquina virtual y no en el propio Windows ya que Ansible no está disponible ne este. Con las modificaciones adecuadas, el VagrantFile completo quedaría así:
+
+![VagrantFile completo con los detalles del aprovisionamiento](Capturas/55ºfoto.png)
+
+Como se muestra en pantallas, solo se han modificado las líneas correspondientes al aprovisionamiento para que ansible no de problemas al intentar usarse en windows. Tras acabar de configurar correctamenete el VagrantFile, lo siguiente sería comenzar a crear los 3 playbooks"uno para cada máquina".
+
+1.1Creación del dns-playbook.yml=>Para comenzar, se creará el archivo dns-playbook.yml desde ka carpeta raíz del proyecto junto a VagrantFile y el contenido de este archivO será el siguiente.
+
+![Contenido del archivo dns-playbook.yml](Capturas/56ºfoto.png)
+
+Como se puede observar, en primer lugar se utilizará `hosts: dns` para indicar que las tareas se ejecutarán sobre la máquina virtual DNS y `become: yes` para disponer de los permisos de administrador necesarios.
+
+Dentro de `tasks` se utilizará el módulo `apt` para instalar los tres paquetes que instalamos anteriormente de forma manual (`bind9`, `bind9utils` y `bind9-doc`).
+
+Mediante `state: present` se garantizará que los paquetes estén instalados, mientras que `update_cache: yes` permitirá actualizar la información de los repositorios antes de realizar la instalación.
+
+Por último, se utilizará el módulo `service` para administrar el servicio `named`. Mediante `state: started` se garantizará que el servicio esté iniciado y mediante `enabled: yes` se permitirá que este se inicie automáticamente cada vez que arranque la máquina virtual.
+
+De esta manera, se automatizará la instalación y activación del servidor DNS mediante Ansible, manteniendo la configuración manual de las zonas directa e inversa realizada anteriormente.
+
+1.2Creación del ldap-playbook.yml=>Al igual que se hizo con el playbook de dns, se creará el archivo ldap-playbook.yml desde laa carpeta raíz del proyecto junto a VagrantFile y el contenido de este archivo será el siguiente.
+
+![Contenido del archivo ldap-playbook.yml](Capturas/57ºfoto.png)
+
+En este caso, se utilizará hosts: ldap para indicar que las tareas se ejecutarán sobre la máquina virtual LDAP. Mediante el módulo apt se instalarán los paquetes slapd y ldap-utils y mediante el módulo service se garantizará que el servicio slapd esté iniciado y se habilitará su inicio automático al arrancar la máquina virtual.
+
+1.3 Creación del negocio-playbook.yml=>Se crea por última vez este archivo en la carpeta raíz del proyecto y su contenido será el siguiente:
+
+![Contenido del archivo negocio-playbook.yml](Capturas/58ºfoto.png)
+
+Como se puede observar, se utilizará hosts: negocio para indicar que las tareas se ejecutarán sobre la máquina virtual negocio. Con el módulo apt se instalará el paquete apache2 y con el módulo apache2_module, se habilitarán los módulos ldap y authnz_ldap, necesarios para la integración de Apache con LDAP. También se utilizarán notify y handlers para reiniciar Apache únicamente cuando se produzca algún cambio en la habilitación de dichos módulos. Finalmente, mediante el módulo service se garantizará que Apache esté iniciado y se habilitará su inicio automático al arrancar la máquina virtual.
+
+
+Comprobación del aprovisionamiento=> Tras haber creado los playbooks necesarios, se van a intentar ejecutar para comprobar su funcionamiento y para ello se usará el comando `vagrant provision` en cada uno de los playbooks para que se realicen las tareas definidas en cada uno de los archivos.
+
+![vagrant provision en dns](Capturas/59ºfoto.png)
+![vagrant provision en ldap](Capturas/60ºfoto.png)
+![vagrant provision en negocio](Capturas/61ºfoto.png)
+
+-Tras realizar correctamente todos estos pasos, ya se puede iniciar correctamente las máquinas usando el vagrant up sin necesidad de incluir el --no-provision
+
+![Ejecucuión correcta del vagrant up](Capturas/62ºfoto.png)
+
+Después de reaslizar correctamente el aprovisionamiento, se subirá a GitHub todo el contenido
+
+
+
+
 

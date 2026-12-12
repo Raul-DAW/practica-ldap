@@ -1,0 +1,21 @@
+---
+- name: Configuracion del servidor LDAP
+  hosts: ldap
+  become: yes
+  tasks:
+    - name: Instalar slapd
+      apt:
+        name: slapd
+        state: present
+        update_cache: yes
+
+    - name: Instalar ldap-utils
+      apt:
+        name: ldap-utils
+        state: present
+
+    - name: Activar el servidor LDAP
+      service:
+        name: slapd
+        state: started
+        enabled: yes
