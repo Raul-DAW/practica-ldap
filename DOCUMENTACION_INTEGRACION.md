@@ -325,7 +325,30 @@ Comprobación del aprovisionamiento=> Tras haber creado los playbooks necesarios
 
 ![Ejecucuión correcta del vagrant up](Capturas/62ºfoto.png)
 
-Después de reaslizar correctamente el aprovisionamiento, se subirá a GitHub todo el contenido
+Después de reaslizar correctamente el aprovisionamiento, se subirá a GitHub todo el contenido.
+
+-Comprobación de autorización por grupos=>Tras haber realizado la provisión de forma correcta, es necesario comprobar que un usuario LDAP válido que no pertenezca a webusers no pueda acceder a...
+Para realizar esta prueba, se creará un segundo usuario de prueba sin añadirlo a webusers y se comprobará que Apache le deniega el acceso. Primero se deberá accder a la máquina de ldap `vagrant ssh ldap`  y después como se hizo para el usuario jdoe, se usará el comando `sudo slappasswd` para generar el hash de la contraseña para un usuario nuevo, la contraseña será bocadillo.
+
+![hash para el nuevo usuario](Capturas/63ºfoto.png)
+
+Después, se creará el archivo para el ususario de prueba el cuál será usuario_prueba.ldif. Este irá dentro de la carpeta files/ldif/ y su contenido será.
+
+![Contenido del archivo usuario_prueba.ldif](Capturas/64ºfoto.png)
+
+Lo siguiente es importar el segundo usuario al directorio LDAP y para ello se usará el comando `ldapadd -x -D "cn=admin,dc=raul,dc=test" -W -f /vagrant/files/ldif/usuario_prueba.ldif` y cuando pida la contraseña, se usará la del administrador y como resultado devuelve "adding new entry "uid=jsmith,ou=Usuarios,dc=raul,dc=test"". Después se comprobará la autenticación del segundo usuario con el comando `ldapwhoami -x -D "uid=jsmith,ou=Usuarios,dc=raul,dc=test" -W` y esta vez se usará la contraseña que se generó en el nuevo usuario.
+
+![ldapwhoami -x -D "uid=jsmith,ou=Usuarios,dc=raul,dc=test con la contraseña del nuevo usuario](Capturas/64ºfoto.png)
+
+Como se puede observar, el comando devuelve el DN del usuario jsmith, lo que permite comprobar que sus credenciales son válidas y que puede autenticarse correctamente en LDAP. Ahora se comprobará que Apache deniega el acceso a un usuario válido que no esté incluido en el atributo memberUid del grupo webusers y para ello primero tengo que meterme dentro de la máquina negocio y una vez dentro se usará el comando `curl -i -u jsmith http://192.168.57.7/privado/` para ver si Apache deniega el acceso a este usuario.
+
+![Comprobación para ver si Apache rechaza al usuario](Capturas/64ºfoto.png)
+
+Como se puede observar, el servidor Apache devuelve el código HTTP 401 Unauthorized a pesar de haber introducido las credenciales correctas del usuario jsmith.
+
+Esto permite comprobar que no es suficiente con disponer de unas credenciales válidas en LDAP, sino que también es necesario estar incluido en el atributo `memberUid` del grupo webusers para acceder al recurso privado.
+
+De esta manera, se comprueba el funcionamiento de la autenticación centralizada mediante LDAP y de la autorización por grupos.
 
 
 

@@ -1,0 +1,13 @@
+dn: uid=jsmith,ou=Usuarios,dc=raul,dc=test
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: shadowAccount
+cn: John Smith
+sn: Smith
+uid: jsmith
+uidNumber: 1002
+gidNumber: 2000
+homeDirectory: /home/jsmith
+loginShell: /bin/bash
+mail: jsmith@raul.test
+userPassword: {SSHA}QHrywg6PO7yxSErB6+4W67EKZommP8zE
