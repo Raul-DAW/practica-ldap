@@ -184,5 +184,101 @@ El resultado muestra elementos clave como el dominio base"dc=raul",dc="test", el
 
 Error=>Un error que tuve al inicio fue que el .md donde está toda la documentación lo llamé Documentacion.md en lugar de DOCUMENTACION_INTEGRACION.md que es como debería haberse llamado desde el principio, por ello, le cambio el nombre y en el siguiente commit se actualizará dicho cambio. Tras corregir este error, subo los cambios GitHub
 
+Tras realizar la correción de estos errores, lo siguiente es acabar de configurar el servidor DNS y después acabar de aprovisionar ansible lo cual lo tenía pendiente. En mi caso, realizaré los pasos mínimos para configurar el servidor dns de forma correcta y no utilizaré el DNS  que se hizo en la práctica de DNS paso a paso para no mezclar prácticas y que no halla confusión. Creo que de esta forma queda más limpio
 
+**7.1º SubPaso=>Configuración del servidor DNS=>**Para empezar, se debe de acceder a la máquina dns `vagrant ssh dns` y después se ejecutarán los comandos ` sudo apt update` y `  sudo apt install -y bind9 bind9utils bind9-doc` para actualizar e instalar bind9 y sus utilidades. Tras descargar BIND, se configurará para usar IPv4 y para ello se abrirá el archivo de configuración con el comando `sudo nano /etc/default/named` y se buscará la línea OPTIONS y se pondrá lo siguiente OPTIONS="-u bind -4 "tal y como se realizó en la práctica de dns paso a paso"
+
+![Configuración para usar IPv4](Capturas/36ºfoto.png)
+
+-Después se configurará named.conf.options pero primero se realizará una copia de seguridad "sudo cp /etc/bind/named.conf.options /etc/bind/named.conf.options.backup" por si algo causa fallos. Tras realizar la copia, se editará el archivo de configuración con el comando `sudo nano /etc/bind/named.conf.options` y una vez dentro del archivo, se escribirá el siguiente contenido como se hizo en la práctica de dns paso a paso:
+
+![Contenido del archivo named.conf.options](Capturas/37ºfoto.png)
+
+Tras acabar de editar el archivo anterior, se comprobará si ha habido algún error a nivel sintáctico y eso se comprobará con el comando `named-checkconf /etc/bind/named.conf.options` y al no salir nada como resultado de ejecución, significa que no se han encontrado errores. Después se reiniciará BIND9 con el comando `sudo systemctl restart named` y se comprobará el estado del servicio con `sudo systemctl status named` y como resultado de este último comando sale:
+
+![sudo systemctl restart named y sudo systemctl status named](Capturas/38ºfoto.png)
+
+Al encontrar la línea donde pone Active:active(running), se confirma que el servidor BIND9 se ha iniciado correctamente y que ahora es posible configurar la zona DNS. Dentro de dicha zona, estarán los nombres de las 3 máquinas:
+
+- dns.raul.test(con dirección IP 192.168.57.5)
+- negocio.raul.test(con dirección IP 192.168.57.7)
+- ldap.raul.test(con dirección IP 192.168.57.8)
+
+-Para declarar las zonas dns se usará el comando `sudo nano /etc/bind/named.conf.local` para acceder al archivo de configuración donde se configurarán la zona maestra y dentro de este se escribirá el siguiente contenido:
+
+![Contenido de named.conf.local](Capturas/39ºfoto.png)
+
+Esta configuración establece al servidor DNS como maestro de la zona raul.test e indica la ruta del archivo que contendrá los registros DNS de las máquinas virtuales. Después de crear la zona principal, se creará la zona de resolución directa donde se obtendrán las direcciones IP de los equipo a partir de sus nombres de dominio, es decir, se detectarán los nombres de dominio de las 3 máquinas a partir de su dirección IP. Para crear el archivo de zona se usará el comando `sudo nano /var/lib/bind/raul.test.dns` y el contenido de este archivo será el siguiente:
+
+![Crear archivo de zona directa](Capturas/40ºfoto.png)
+
+De esta forma se configurarán los registros SOA"informaci´pn adminisrtrativa de la zona" y NS"Identifica el servidor DNS de la zona", además de los registros A"Relaciona un nombre de dominio con una dirección IPv4." correspondientes a las tres máquinas virtuales de la infraestructura y tras crear dicha zona se realizará una comprobación con el comando `sudo named-checkzone raul.test /var/lib/bind/raul.test.dns` para comprobar que se aplico y creo correctamente y como resultado de ejecuciión sale OK mostrando así que se creo correctamente.
+
+![Confirmación de la zona directa](Capturas/41ºfoto.png)
+
+Tras declarar la zona directa, se declarará la zona inversa de la misma forma para qeu con la dirección ip de cada máquina se obtenga el nombbre de dominio. Para realizarlo, se declarará dicha zona en el archivo de configuración "named.conf.local" al igual que se hizo con la declaración de la zona directa y para ello nuevamenete se ejecuta `sudo nano /etc/bind/named.conf.local` y se agregará eñ siguiente contenido para declarar dicha zona:
+
+![Declaración de la zona inversa](Capturas/42ºfoto.png)
+
+De esta forma se añade la zona 57.168.192.in-addr.arpa, correspondiente a la red 192.168.57.0/24 permitiendo así que se puedan obtener los nombres de dominio de las máquinas virtuales a partir de sus direcciones. Al igual que se hizo con la zona directa, ahora será necesario crear el archivo de zona inversa donde  se configurarán los registros SOA y NS, además de los registros PTR"Asocia una dirección IP con un nombre de dominio." correspondientes a las tres máquinas virtuales. Dicho archivo se creará usando el comando `sudo nano /var/lib/bind/192.168.57.rev` y su contenido será el siguiente:
+
+![Crear archivo de la zona inversa](Capturas/43ºfoto.png)
+
+Después de acabar de crear este archivo, nueveamente se comprobará si hay algún error en la zona inversa y si BIND9 es capaz de leer dicho archivo y para hacerlo se usará el comando `sudo named-checkzone 57.168.192.in-addr.arpa /var/lib/bind/192.168.57.rev` y de iigual forma, como resultado de ejecución se obtiene OK.
+
+![Confirmación de la zona inversa](Capturas/44ºfoto.png)
+
+Tras haber declarado ambas zonas,  se realizará una xomprobación completa de BIND9 antes de reiniciar Apache y para ello se usará el comano `sudo named-checkconf` u se usará de esta forma para que afecte a todo el servidor dns y no solo a cada zona en particular para ver si todo es correcto. Como resultado de ejecución, no sale nada mostrando así que no hay errores de sintaxis generales ni errores en los archivos de configuración previamente creados. Una vez comprobada la sintaxis de la configuracióngeneral y de los archivos de las zonas directa e inversa, se reiniciará el servicio DNS usando el comando `sudo systemctl restart named`y después se comprobará el estado del servicio mediante el comando `sudo systemctl status named`. El resultado es el siguiente:
+
+![Reinicio y estado del servidor dns](Capturas/45ºfoto.png)
+
+
+Esto confirma que el servicio se encuentra activo y las zonas directa e inversa se han cargado correctamente. Como ahora el servidor DNS está funcionando, será necesario comprobar si realmente es capaz de traducir los nombres de las máquinas virtuales a sus correspondientes direcciones IP y para realizar dicha comprobación se usarán los siguinetes comandos:
+
+- `dig @192.168.57.5 dns.raul.test` (máquina dns)
+- `dig @192.168.57.5 negocio.raul.test` (máquina negocio)
+-  `dig @192.168.57.5 ldap.raul.test` (máquina ldap)
+
+dig es un comando que permite realizar consultas DNS y permitirá comprobar que el servidor DNS resuelve correctamente los nombres de dominio de las tres máquinas virtuales, devolviendo sus correspondientes direcciones IP. Como resultado de estros comandos sale lo siguiente:
+
+![Uso de dig para consulta dns primera foto](Capturas/46ºfoto.png)
+![Uso de dig para consulta dns segunda foto](Capturas/47ºfoto.png)
+
+Este resultado de ejecución permite ver que las tres consultas de resolución directa han funcionado correctamente ya que las tres consultas realizadas han devuelto el estado NOERROR y las direcciones IP correspondientes a cada nombre de dominio mostrando así su funcionamiento. Después al igual que con la zona directa, se realizará una comprobación para ver si el servidor DNS también es capaz de obtener los nombres de dominio a partir de las direcciones IP, es decir, par ver si es capaz de detectar la zona inversa. Se usará de la misma forma el comando dig pero con ligeras diferencias para adaptarlo a la zona inversa"la diferencia principal es que se usará -x para indiar que se quiere realizar una consulta de resolución inversa.":
+
+- `dig @192.168.57.5 -x 192.168.57.5` (máquina dns)
+- `dig @192.168.57.5 -x 192.168.57.7` (máquina negocio)
+-  `dig @192.168.57.5 -x 192.168.57.8` (máquina ldap)
+
+Como resultado de ejecución sale lo siguiente:
+ ![Uso de dig para consultaer la zona inversa](Capturas/48ºfoto.png)
+ ![Uso de dig para consulta la zona inversa](Capturas/49ºfoto.png)
+
+Error=>Cuando ejecuté los comandos para realizar la consulta al servidor dns para comprobar la zona inversa, algunas de las líneas en los resultados  de ejecución fueron:
+
+- "NXDOMAIN"=>Indica que el nombre consultado no existe según la respuesta del servidor DNS.
+- "ANSWER: 0"=>Muestra que no se obtuvo ningún registro PTR
+
+Investigando el posible fallo, es posible que sea que BIND9 no está utilizando la zona inversa declarada. Para intentar buscar el error, se usará el comando `cat /etc/bind/named.conf.local` ya que permitirá comprobar si la declaración de la zona inversa quedó guardada correctamente y también se usará el comando `sudo named-checkconf -z` ya que con este se comprueba si BIND9 puede cargar las zonas maestras declaradas en su configuración. Como resultado de ejecución sale lo siguiente:
+
+ ![Investigación del fallo](Capturas/50ºfoto.png)
+
+Con este resultado se puede detectar el problema ya que el archivo named.conf.local solo tiene la declaración de la zona directa raul.test"no se guardó correctamente cuando se crró en pasos anteriores". Para solucionar el error, se accederá nuavemente al archivo como se hizo en su momento y se pondrá nuevamente el contenido exacto para declarar dicha zona. Trasa agregarla otra vez, se realizará nuevamente la comprobación y como resultado sale el siguiente:
+
+ ![Comprobación de la redeclaración de la zona inversa](Capturas/51ºfoto.png)
+
+Como ahora si aparece la zona inversa declarada, ahora si se podrán intentar hacer de nuevo las consultas usando dig pero antes de eso, se usará el comando `sudo systemctl restart named` para reiniciar BIND9 y usar todo con los nuevos cambios. Después se repetirán las consultas para la zona inversa. Como resultado de ejecución sale lo siguiente:
+
+![Comprobación de la consulta usando dig en la zona inversa](Capturas/52ºfoto.png)
+![Comprobación de la consulta usando dig en la zona inversa](Capturas/53ºfoto.png)
+
+Esta vez las tres consultas han devuelto el estado NOERROR y los registros PTR correspondientes mostrando así que la resolución inversa del servidor DNS funciona correctamente, obteniendo los nombres de dominio a partir de las direcciones IP. 
+
+Tras comprobar que tanto la zona directa e inversa pueden recibir consultas, ahora es necesario comprobar que otra máquina virtual puede realizar consultas al servidor DNS. Para ello, entraré en la máquina de negocio y se realizará una consulta con el comando `dig @192.168.57.5 ldap.raul.test` para comprobar que la máquina negocio puede comunicarse con el servidor DNS y obtener la dirección IP del servidor LDAP. 
+
+Resultado de ejecución:
+![comprobar que la máquina negocio puede comunicarse con el DNS y obtenr IP de LDAP](Capturas/54ºfoto.png)
+
+Al igual que antes, la consulta devuelve el estado NOERROR y la dirección IP 192.168.57.8, correspondiente al servidor LDAP mostrando así que la máquina negocio puede comunicarse
+correctamente con el servidor DNS. Tras estas comprobaciones, su subirán todos los cambios relacionados con el servidor dns a GitHub
 
